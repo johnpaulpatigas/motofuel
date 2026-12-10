@@ -31,16 +31,24 @@ class PreferencesManager(context: Context) : MotoFuelPreferences {
         }
 
     override var tankCapacityLiters: Double
-        get() = prefs.getFloat(KEY_TANK_CAPACITY, 0.0f).toDouble()
+        get() = readDoublePref(KEY_TANK_CAPACITY)
         set(value) {
-            prefs.edit { putFloat(KEY_TANK_CAPACITY, value.toFloat()) }
+            prefs.edit { putString(KEY_TANK_CAPACITY, value.toString()) }
         }
 
     override var targetKmLiters: Double
-        get() = prefs.getFloat(KEY_TARGET_KM_LITERS, 0.0f).toDouble()
+        get() = readDoublePref(KEY_TARGET_KM_LITERS)
         set(value) {
-            prefs.edit { putFloat(KEY_TARGET_KM_LITERS, value.toFloat()) }
+            prefs.edit { putString(KEY_TARGET_KM_LITERS, value.toString()) }
         }
+
+    private fun readDoublePref(key: String): Double {
+        prefs.getString(key, null)?.toDoubleOrNull()?.let { return it }
+        if (prefs.contains(key)) {
+            return prefs.getFloat(key, 0.0f).toDouble()
+        }
+        return 0.0
+    }
 
     companion object {
         private const val KEY_APP_THEME = "key_app_theme"

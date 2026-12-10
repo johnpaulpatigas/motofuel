@@ -22,22 +22,51 @@ class EstimationEngine(
     private val rlsEngine: RecursiveLeastSquaresEngine = RecursiveLeastSquaresEngine()
 ) {
 
+    private data class EntityDerivation(
+        val records: List<RefuelingRecord>,
+        /** One RLS state per valid interval observation, in chronological order. */
+        val rlsStates: List<RlsState>
+    )
+
+    /**
+     * Derives UI records and runs RLS once over valid intervals.
+     */
+    fun computeFuelSnapshot(
+        entities: List<RefuelingEntity>,
+        tankCapacityLiters: Double = 0.0,
+        targetKmLiters: Double = 0.0
+    ): FuelEstimationSnapshot {
+        val derived = deriveFromEntities(entities)
+        val estimation = evaluate(
+            records = derived.records,
+            tankCapacityLiters = tankCapacityLiters,
+            targetKmLiters = targetKmLiters,
+            precomputedRlsStates = derived.rlsStates
+        )
+        return FuelEstimationSnapshot(derived.records, estimation)
+    }
+
     /**
      * Enriches raw database entities with interval distance and progressive RLS fuel economy.
      * Records are sorted by odometer (then timestamp) so intervals match distance traveled.
      */
     fun computeDerivedRecords(entities: List<RefuelingEntity>): List<RefuelingRecord> {
-        if (entities.isEmpty()) return emptyList()
+        return deriveFromEntities(entities).records
+    }
+
+    private fun deriveFromEntities(entities: List<RefuelingEntity>): EntityDerivation {
+        if (entities.isEmpty()) {
+            return EntityDerivation(records = emptyList(), rlsStates = emptyList())
+        }
 
         val sorted = entities.sortedForFuelIntervals()
-
         val result = mutableListOf<RefuelingRecord>()
+        val rlsStates = mutableListOf<RlsState>()
         var currentState = RlsState()
 
         for (i in sorted.indices) {
             val current = sorted[i]
             if (i == 0) {
-                // First record is baseline
                 result.add(
                     RefuelingRecord(
                         id = current.id,
@@ -51,13 +80,15 @@ class EstimationEngine(
                 )
             } else {
                 val previous = sorted[i - 1]
-                val rawInterval = current.odometerKm - previous.odometerKm
-                val intervalKm = max(0.0, rawInterval)
+                val intervalKm = max(0.0, current.odometerKm - previous.odometerKm)
 
                 val currentKmL = if (intervalKm > 0.0 && current.litersAdded > 0.0) {
                     currentState = rlsEngine.update(currentState, intervalKm, current.litersAdded)
+                    rlsStates.add(currentState)
                     if (currentState.theta > 0.0) currentState.theta else null
-                } else null
+                } else {
+                    null
+                }
 
                 result.add(
                     RefuelingRecord(
@@ -73,7 +104,7 @@ class EstimationEngine(
             }
         }
 
-        return result
+        return EntityDerivation(records = result, rlsStates = rlsStates)
     }
 
     /**
@@ -83,7 +114,8 @@ class EstimationEngine(
     fun evaluate(
         records: List<RefuelingRecord>,
         tankCapacityLiters: Double = 0.0,
-        targetKmLiters: Double = 0.0
+        targetKmLiters: Double = 0.0,
+        precomputedRlsStates: List<RlsState>? = null
     ): EstimationResult {
         if (records.isEmpty()) {
             return EstimationResult(
@@ -134,9 +166,12 @@ class EstimationEngine(
         // Observations (distance km, fuel added L)
         val observations = intervals.map { Pair(it.intervalKm ?: 0.0, it.litersAdded) }
 
-        // Run RLS online model sequentially
         val effectiveRlsEngine = rlsEngine
-        val rlsStates = effectiveRlsEngine.processSequence(observations)
+        val rlsStates = if (precomputedRlsStates != null && precomputedRlsStates.size == intervals.size) {
+            precomputedRlsStates
+        } else {
+            effectiveRlsEngine.processSequence(observations)
+        }
         val finalRlsState = rlsStates.lastOrNull() ?: RlsState()
 
         val predictedKmLiters = if (finalRlsState.sampleCount > 0 && finalRlsState.theta > 0.0) {

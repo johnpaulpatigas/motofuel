@@ -31,13 +31,12 @@ class RefuelingRepositoryImpl(
         targetKmLiters: Double
     ): Flow<FuelSnapshot> {
         return dao.getAllChronological().map { entities ->
-            val records = engine.computeDerivedRecords(entities)
-            val estimation = engine.evaluate(
-                records = records,
+            val snapshot = engine.computeFuelSnapshot(
+                entities = entities,
                 tankCapacityLiters = tankCapacityLiters,
                 targetKmLiters = targetKmLiters
             )
-            FuelSnapshot(records = records, estimation = estimation)
+            FuelSnapshot(records = snapshot.records, estimation = snapshot.estimation)
         }.flowOn(dispatcher)
     }
 

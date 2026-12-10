@@ -145,6 +145,36 @@ class EstimationEngineTest {
     }
 
     @Test
+    fun `computeFuelSnapshot matches evaluate on the same entities with one RLS pass`() {
+        val entities = listOf(
+            RefuelingEntity(id = 1, odometerKm = 5000.0, litersAdded = 10.0, timestamp = 1000L),
+            RefuelingEntity(id = 2, odometerKm = 5150.0, litersAdded = 4.0, timestamp = 2000L),
+            RefuelingEntity(id = 3, odometerKm = 5300.0, litersAdded = 6.0, timestamp = 3000L),
+            RefuelingEntity(id = 4, odometerKm = 5500.0, litersAdded = 5.0, timestamp = 4000L)
+        )
+        val tank = 15.0
+        val target = 35.0
+
+        val derived = engine.computeDerivedRecords(entities)
+        val evaluationOnly = engine.evaluate(
+            derived,
+            tankCapacityLiters = tank,
+            targetKmLiters = target
+        )
+        val snapshot = engine.computeFuelSnapshot(
+            entities,
+            tankCapacityLiters = tank,
+            targetKmLiters = target
+        )
+
+        assertEquals(derived, snapshot.records)
+        assertEquals(evaluationOnly.predictedKmLiters, snapshot.estimation.predictedKmLiters)
+        assertEquals(evaluationOnly.reliability, snapshot.estimation.reliability)
+        assertEquals(evaluationOnly.efficiencyChangeSignal, snapshot.estimation.efficiencyChangeSignal)
+        assertEquals(evaluationOnly.trendPoints, snapshot.estimation.trendPoints)
+    }
+
+    @Test
     fun `evaluate - extreme values and numerical stability`() {
         val entities = listOf(
             RefuelingEntity(id = 1, odometerKm = 999999.0, litersAdded = 100.0, timestamp = 1000L),
