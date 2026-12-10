@@ -68,15 +68,18 @@ class EstimationEngineTest {
     }
 
     @Test
-    fun `computeDerivedRecords - non-increasing or lower odometer yields zero interval and null economy`() {
+    fun `computeDerivedRecords - sorts by odometer so later timestamps cannot invert intervals`() {
         val entities = listOf(
             RefuelingEntity(id = 1, odometerKm = 1000.0, litersAdded = 10.0, timestamp = 1000L),
-            RefuelingEntity(id = 2, odometerKm = 900.0, litersAdded = 5.0, timestamp = 2000L) // Invalid decrease
+            RefuelingEntity(id = 2, odometerKm = 900.0, litersAdded = 5.0, timestamp = 2000L)
         )
 
         val derived = engine.computeDerivedRecords(entities)
-        assertEquals(0.0, derived[1].intervalKm!!, 0.001)
-        assertNull(derived[1].currentKmLiters)
+        assertEquals(900.0, derived[0].odometerKm, 0.001)
+        assertTrue(derived[0].isBaseline)
+        assertEquals(1000.0, derived[1].odometerKm, 0.001)
+        assertEquals(100.0, derived[1].intervalKm!!, 0.001)
+        assertNotNull(derived[1].currentKmLiters)
     }
 
     @Test

@@ -31,19 +31,34 @@ class DataExporterTest {
     }
 
     @Test
-    fun `parseBackup resolves timestamp ties using odometer ascending`() {
-        val sameTimestamp = 1700000000000L
+    fun `parseBackup resolves same-odometer ties using timestamp ascending`() {
+        val sameOdometer = 1200.0
         val original = listOf(
-            RefuelingEntity(id = 2, odometerKm = 1500.0, litersAdded = 5.0, timestamp = sameTimestamp),
-            RefuelingEntity(id = 1, odometerKm = 1200.0, litersAdded = 8.0, timestamp = sameTimestamp)
+            RefuelingEntity(id = 2, odometerKm = sameOdometer, litersAdded = 5.0, timestamp = 2000000L),
+            RefuelingEntity(id = 1, odometerKm = sameOdometer, litersAdded = 8.0, timestamp = 1000000L)
         )
 
         val json = DataExporter.exportBackup(original, settings = null)
         val parsed = DataExporter.parseBackup(json)
 
         assertEquals(2, parsed.records.size)
-        assertEquals(1200.0, parsed.records[0].odometerKm, 0.001)
-        assertEquals(1500.0, parsed.records[1].odometerKm, 0.001)
+        assertEquals(1000000L, parsed.records[0].timestamp)
+        assertEquals(2000000L, parsed.records[1].timestamp)
+    }
+
+    @Test
+    fun `parseBackup orders by odometer ascending regardless of timestamp`() {
+        val original = listOf(
+            RefuelingEntity(id = 1, odometerKm = 2000.0, litersAdded = 5.0, timestamp = 1000L),
+            RefuelingEntity(id = 2, odometerKm = 1000.0, litersAdded = 8.0, timestamp = 2000L)
+        )
+
+        val json = DataExporter.exportBackup(original, settings = null)
+        val parsed = DataExporter.parseBackup(json)
+
+        assertEquals(2, parsed.records.size)
+        assertEquals(1000.0, parsed.records[0].odometerKm, 0.001)
+        assertEquals(2000.0, parsed.records[1].odometerKm, 0.001)
     }
 
     @Test

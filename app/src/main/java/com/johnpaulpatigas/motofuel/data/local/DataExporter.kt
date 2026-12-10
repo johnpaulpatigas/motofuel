@@ -50,7 +50,7 @@ object DataExporter {
             else -> {
                 val backup = json.decodeFromJsonElement(MotoFuelBackupV2.serializer(), element)
                 ParsedFuelBackup(
-                    records = backup.records.mapNotNull { it.toEntityOrNull() }.sortedChronologically(),
+                    records = backup.records.mapNotNull { it.toEntityOrNull() }.sortedForFuelIntervals(),
                     settings = backup.settings?.toImportedSettings()
                 )
             }
@@ -62,7 +62,7 @@ object DataExporter {
             ListSerializer(RefuelingRecordBackupDto.serializer()),
             array
         )
-        return legacyRecords.mapNotNull { it.toEntityOrNull() }.sortedChronologically()
+        return legacyRecords.mapNotNull { it.toEntityOrNull() }.sortedForFuelIntervals()
     }
 
     private fun RefuelingRecordBackupDto.toEntityOrNull(): RefuelingEntity? {
@@ -73,10 +73,6 @@ object DataExporter {
             pricePerLiter = pricePerLiter,
             timestamp = timestamp
         )
-    }
-
-    private fun List<RefuelingEntity>.sortedChronologically(): List<RefuelingEntity> {
-        return sortedWith(compareBy<RefuelingEntity> { it.timestamp }.thenBy { it.odometerKm })
     }
 
     private fun MotoFuelSettingsBackupDto.toImportedSettings(): ImportedBackupSettings {

@@ -218,8 +218,13 @@ class FuelViewModel @Inject constructor(
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val json = repository.exportDataJson()
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(json.toByteArray(Charsets.UTF_8))
+                val outputStream = context.contentResolver.openOutputStream(uri)
+                    ?: run {
+                        _uiState.update { it.copy(userMessage = "Export failed: Could not write to the selected file.") }
+                        return@launch
+                    }
+                outputStream.use { stream ->
+                    stream.write(json.toByteArray(Charsets.UTF_8))
                 }
                 _uiState.update { it.copy(userMessage = "Data successfully exported!") }
             } catch (e: Exception) {

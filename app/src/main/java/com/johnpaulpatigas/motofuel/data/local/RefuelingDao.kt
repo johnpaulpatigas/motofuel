@@ -14,10 +14,10 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface RefuelingDao {
 
-    @Query("SELECT * FROM refueling_records ORDER BY timestamp ASC, odometerKm ASC")
+    @Query("SELECT * FROM refueling_records ORDER BY odometerKm ASC, timestamp ASC")
     fun getAllChronological(): Flow<List<RefuelingEntity>>
 
-    @Query("SELECT * FROM refueling_records ORDER BY timestamp ASC, odometerKm ASC")
+    @Query("SELECT * FROM refueling_records ORDER BY odometerKm ASC, timestamp ASC")
     suspend fun getAllChronologicalList(): List<RefuelingEntity>
 
     @Query("SELECT * FROM refueling_records WHERE id = :id")

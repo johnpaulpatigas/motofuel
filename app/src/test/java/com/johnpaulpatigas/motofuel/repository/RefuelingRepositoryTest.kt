@@ -2,6 +2,7 @@ package com.johnpaulpatigas.motofuel.repository
 
 import com.johnpaulpatigas.motofuel.data.local.RefuelingDao
 import com.johnpaulpatigas.motofuel.data.local.RefuelingEntity
+import com.johnpaulpatigas.motofuel.data.local.sortedForFuelIntervals
 import com.johnpaulpatigas.motofuel.data.repository.RefuelingRepositoryImpl
 import com.johnpaulpatigas.motofuel.data.repository.ValidationResult
 import com.johnpaulpatigas.motofuel.engine.EstimationEngine
@@ -21,13 +22,13 @@ class FakeRefuelingDao : RefuelingDao {
     private var idCounter = 1L
 
     private fun emit() {
-        flow.value = records.sortedWith(compareBy<RefuelingEntity> { it.odometerKm }.thenBy { it.timestamp })
+        flow.value = records.sortedForFuelIntervals()
     }
 
     override fun getAllChronological(): Flow<List<RefuelingEntity>> = flow
 
     override suspend fun getAllChronologicalList(): List<RefuelingEntity> {
-        return records.sortedWith(compareBy<RefuelingEntity> { it.odometerKm }.thenBy { it.timestamp })
+        return records.sortedForFuelIntervals()
     }
 
     override suspend fun getById(id: Long): RefuelingEntity? {
@@ -117,7 +118,7 @@ class RefuelingRepositoryTest {
         val result = repository.validateAndAdd(odometerKm = 950.0, litersAdded = 5.0)
         assertTrue(result is ValidationResult.Error)
         assertEquals(
-            "Odometer reading (950.0 km) cannot be less than or equal to previous recorded odometer reading (1000.0 km).",
+            "Odometer reading (950.0 km) cannot be less than or equal to the highest recorded odometer reading (1000.0 km).",
             (result as ValidationResult.Error).message
         )
 
@@ -125,7 +126,7 @@ class RefuelingRepositoryTest {
         val resultEqual = repository.validateAndAdd(odometerKm = 1000.0, litersAdded = 5.0)
         assertTrue(resultEqual is ValidationResult.Error)
         assertEquals(
-            "Odometer reading (1000.0 km) cannot be less than or equal to previous recorded odometer reading (1000.0 km).",
+            "Odometer reading (1000.0 km) cannot be less than or equal to the highest recorded odometer reading (1000.0 km).",
             (resultEqual as ValidationResult.Error).message
         )
     }
@@ -169,13 +170,31 @@ class RefuelingRepositoryTest {
     }
 
     @Test
+    fun `importDataJson - accepts records when odometer order is correct but timestamps are inverted`() = runBlocking {
+        val json = """
+            [
+              {"id": 1, "odometerKm": 1000.0, "litersAdded": 10.0, "timestamp": 2000},
+              {"id": 2, "odometerKm": 1250.0, "litersAdded": 8.0, "timestamp": 1000}
+            ]
+        """.trimIndent()
+
+        val result = repository.importDataJson(json)
+        assertTrue(result is ValidationResult.Success)
+
+        val records = repository.getDerivedRecords().first()
+        assertEquals(2, records.size)
+        assertEquals(1000.0, records[0].odometerKm, 0.001)
+        assertEquals(250.0, records[1].intervalKm!!, 0.001)
+    }
+
+    @Test
     fun `importDataJson - rejects non-increasing odometer records without wiping existing data`() = runBlocking {
         repository.validateAndAdd(odometerKm = 1000.0, litersAdded = 10.0)
 
         val invalidJson = """
             [
               {"id": 1, "odometerKm": 1500.0, "litersAdded": 5.0, "timestamp": 1000},
-              {"id": 2, "odometerKm": 1400.0, "litersAdded": 6.0, "timestamp": 2000}
+              {"id": 2, "odometerKm": 1500.0, "litersAdded": 6.0, "timestamp": 2000}
             ]
         """.trimIndent()
 

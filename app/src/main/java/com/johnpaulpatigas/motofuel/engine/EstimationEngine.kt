@@ -1,6 +1,7 @@
 package com.johnpaulpatigas.motofuel.engine
 
 import com.johnpaulpatigas.motofuel.data.local.RefuelingEntity
+import com.johnpaulpatigas.motofuel.data.local.sortedForFuelIntervals
 import com.johnpaulpatigas.motofuel.data.model.EstimationResult
 import com.johnpaulpatigas.motofuel.data.model.RefuelingRecord
 import com.johnpaulpatigas.motofuel.data.model.ReliabilityLevel
@@ -23,14 +24,12 @@ class EstimationEngine(
 
     /**
      * Enriches raw database entities with interval distance and progressive RLS fuel economy.
-     * Records are sorted chronologically by timestamp and odometer reading.
+     * Records are sorted by odometer (then timestamp) so intervals match distance traveled.
      */
     fun computeDerivedRecords(entities: List<RefuelingEntity>): List<RefuelingRecord> {
         if (entities.isEmpty()) return emptyList()
 
-        val sorted = entities.sortedWith(
-            compareBy<RefuelingEntity> { it.timestamp }.thenBy { it.odometerKm }
-        )
+        val sorted = entities.sortedForFuelIntervals()
 
         val result = mutableListOf<RefuelingRecord>()
         var currentState = RlsState()

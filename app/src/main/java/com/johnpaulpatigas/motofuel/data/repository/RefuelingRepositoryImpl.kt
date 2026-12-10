@@ -70,9 +70,11 @@ class RefuelingRepositoryImpl(
 
         val existingEntities = dao.getAllChronologicalList()
         if (existingEntities.isNotEmpty()) {
-            val latest = existingEntities.last()
-            if (odometerKm <= latest.odometerKm) {
-                return@withContext ValidationResult.Error("Odometer reading ($odometerKm km) cannot be less than or equal to previous recorded odometer reading (${latest.odometerKm} km).")
+            val maxOdometerKm = existingEntities.maxOf { it.odometerKm }
+            if (odometerKm <= maxOdometerKm) {
+                return@withContext ValidationResult.Error(
+                    "Odometer reading ($odometerKm km) cannot be less than or equal to the highest recorded odometer reading ($maxOdometerKm km)."
+                )
             }
         }
 

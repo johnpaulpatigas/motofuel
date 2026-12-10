@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
  * Room entity representing a single refueling log persisted on device.
  *
  * Each record stores the user-entered odometer reading (km) and fuel added (L),
- * alongside the creation timestamp and calculated interval distance.
+ * alongside the creation timestamp used to break ties at the same odometer reading.
  */
 @Entity(
     tableName = "refueling_records",
@@ -25,3 +25,8 @@ data class RefuelingEntity(
     val pricePerLiter: Double? = null,
     val timestamp: Long = System.currentTimeMillis()
 )
+
+/** Primary ordering for intervals, validation, and display: odometer, then log time. */
+fun List<RefuelingEntity>.sortedForFuelIntervals(): List<RefuelingEntity> {
+    return sortedWith(compareBy<RefuelingEntity> { it.odometerKm }.thenBy { it.timestamp })
+}
