@@ -1,5 +1,6 @@
 package com.johnpaulpatigas.motofuel.viewmodel
 
+import com.johnpaulpatigas.motofuel.data.FakeMotoFuelPreferences
 import com.johnpaulpatigas.motofuel.data.model.RefuelingRecord
 import com.johnpaulpatigas.motofuel.repository.FakeRefuelingDao
 import com.johnpaulpatigas.motofuel.data.repository.RefuelingRepositoryImpl
@@ -31,8 +32,12 @@ class FuelViewModelTest {
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
         dao = FakeRefuelingDao()
-        repository = RefuelingRepositoryImpl(dao, dispatcher = testDispatcher)
-        viewModel = FuelViewModel(repository)
+        repository = RefuelingRepositoryImpl(
+            dao,
+            dispatcher = testDispatcher,
+            preferences = FakeMotoFuelPreferences()
+        )
+        viewModel = FuelViewModel(repository, FakeMotoFuelPreferences())
     }
 
     @After

@@ -36,7 +36,22 @@ data class ImportedBackupSettings(
 
 data class ParsedFuelBackup(
     val records: List<RefuelingEntity>,
-    val settings: ImportedBackupSettings?
+    val settings: ImportedBackupSettings?,
+    val schemaVersion: Int
 )
 
+/** Legacy import: top-level JSON array of records (pre–schema v2). */
+const val LEGACY_BACKUP_SCHEMA_VERSION = 1
+
 const val SCHEMA_VERSION = 2
+
+fun isSupportedBackupSchema(version: Int): Boolean {
+    return version == SCHEMA_VERSION || version == LEGACY_BACKUP_SCHEMA_VERSION
+}
+
+class UnsupportedBackupSchemaException(
+    foundVersion: Int
+) : Exception(
+    "Import failed: Backup schema version $foundVersion is not supported. This app supports versions " +
+        "$LEGACY_BACKUP_SCHEMA_VERSION (legacy array) and $SCHEMA_VERSION."
+)

@@ -1,7 +1,9 @@
 package com.johnpaulpatigas.motofuel.data.repository
 
 import com.johnpaulpatigas.motofuel.data.local.DataExporter
-import com.johnpaulpatigas.motofuel.data.local.PreferencesManager
+import com.johnpaulpatigas.motofuel.data.local.MotoFuelPreferences
+import com.johnpaulpatigas.motofuel.data.local.UnsupportedBackupSchemaException
+import com.johnpaulpatigas.motofuel.data.local.isSupportedBackupSchema
 import com.johnpaulpatigas.motofuel.data.local.RefuelingDao
 import com.johnpaulpatigas.motofuel.data.local.RefuelingEntity
 import com.johnpaulpatigas.motofuel.data.model.EstimationResult
@@ -20,7 +22,7 @@ import kotlinx.coroutines.withContext
 class RefuelingRepositoryImpl(
     private val dao: RefuelingDao,
     private val engine: EstimationEngine = EstimationEngine(),
-    private val preferencesManager: PreferencesManager? = null,
+    private val preferences: MotoFuelPreferences,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : RefuelingRepository {
 
@@ -144,13 +146,18 @@ class RefuelingRepositoryImpl(
 
     override suspend fun exportDataJson(): String = withContext(dispatcher) {
         val entities = dao.getAllChronologicalList()
-        val settings = preferencesManager?.let { DataExporter.settingsDtoFromPreferences(it) }
+        val settings = DataExporter.settingsDtoFromPreferences(preferences)
         DataExporter.exportBackup(entities, settings)
     }
 
     override suspend fun importDataJson(jsonStr: String): ValidationResult = withContext(dispatcher) {
         try {
             val parsed = DataExporter.parseBackup(jsonStr)
+            if (!isSupportedBackupSchema(parsed.schemaVersion)) {
+                return@withContext ValidationResult.Error(
+                    "Import failed: Backup schema version ${parsed.schemaVersion} is not supported."
+                )
+            }
             val imported = parsed.records
             if (imported.isEmpty()) {
                 return@withContext ValidationResult.Error("No valid refueling records found in imported JSON file.")
@@ -164,11 +171,11 @@ class RefuelingRepositoryImpl(
             }
             dao.replaceAllRecords(imported)
             parsed.settings?.let { backupSettings ->
-                preferencesManager?.let { prefs ->
-                    DataExporter.applyImportedSettings(prefs, backupSettings)
-                }
+                DataExporter.applyImportedSettings(preferences, backupSettings)
             }
             ValidationResult.Success
+        } catch (e: UnsupportedBackupSchemaException) {
+            ValidationResult.Error(e.message ?: "Import failed: Unsupported backup schema version.")
         } catch (e: Exception) {
             ValidationResult.Error("Failed to parse JSON file: ${e.localizedMessage}")
         }

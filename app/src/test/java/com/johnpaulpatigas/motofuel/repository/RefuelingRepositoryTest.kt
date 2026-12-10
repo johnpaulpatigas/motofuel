@@ -1,5 +1,6 @@
 package com.johnpaulpatigas.motofuel.repository
 
+import com.johnpaulpatigas.motofuel.data.FakeMotoFuelPreferences
 import com.johnpaulpatigas.motofuel.data.local.RefuelingDao
 import com.johnpaulpatigas.motofuel.data.local.RefuelingEntity
 import com.johnpaulpatigas.motofuel.data.local.sortedForFuelIntervals
@@ -89,7 +90,7 @@ class RefuelingRepositoryTest {
     @Before
     fun setUp() {
         dao = FakeRefuelingDao()
-        repository = RefuelingRepositoryImpl(dao, EstimationEngine())
+        repository = RefuelingRepositoryImpl(dao, EstimationEngine(), FakeMotoFuelPreferences())
     }
 
     @Test
@@ -185,6 +186,27 @@ class RefuelingRepositoryTest {
         assertEquals(2, records.size)
         assertEquals(1000.0, records[0].odometerKm, 0.001)
         assertEquals(250.0, records[1].intervalKm!!, 0.001)
+    }
+
+    @Test
+    fun `importDataJson - rejects unsupported schema version without wiping existing data`() = runBlocking {
+        repository.validateAndAdd(odometerKm = 1000.0, litersAdded = 10.0)
+
+        val unsupportedJson = """
+            {
+              "schemaVersion": 99,
+              "records": [
+                {"odometerKm": 2000.0, "litersAdded": 5.0, "timestamp": 1000}
+              ]
+            }
+        """.trimIndent()
+
+        val result = repository.importDataJson(unsupportedJson)
+        assertTrue(result is ValidationResult.Error)
+
+        val existingRecords = repository.getDerivedRecords().first()
+        assertEquals(1, existingRecords.size)
+        assertEquals(1000.0, existingRecords[0].odometerKm, 0.001)
     }
 
     @Test

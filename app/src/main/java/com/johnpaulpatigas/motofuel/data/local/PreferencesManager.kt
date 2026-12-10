@@ -4,14 +4,20 @@ import android.content.Context
 import androidx.core.content.edit
 import com.johnpaulpatigas.motofuel.data.model.AppTheme
 
+interface MotoFuelPreferences {
+    var appTheme: AppTheme
+    var tankCapacityLiters: Double
+    var targetKmLiters: Double
+}
+
 /**
  * Persists application settings (e.g. AppTheme preference) in local SharedPreferences.
  */
-class PreferencesManager(context: Context) {
+class PreferencesManager(context: Context) : MotoFuelPreferences {
 
     private val prefs = context.getSharedPreferences("motofuel_preferences", Context.MODE_PRIVATE)
 
-    var appTheme: AppTheme
+    override var appTheme: AppTheme
         get() {
             val savedName = prefs.getString(KEY_APP_THEME, AppTheme.DARK.name)
             return try {
@@ -24,13 +30,13 @@ class PreferencesManager(context: Context) {
             prefs.edit { putString(KEY_APP_THEME, value.name) }
         }
 
-    var tankCapacityLiters: Double
+    override var tankCapacityLiters: Double
         get() = prefs.getFloat(KEY_TANK_CAPACITY, 0.0f).toDouble()
         set(value) {
             prefs.edit { putFloat(KEY_TANK_CAPACITY, value.toFloat()) }
         }
 
-    var targetKmLiters: Double
+    override var targetKmLiters: Double
         get() = prefs.getFloat(KEY_TARGET_KM_LITERS, 0.0f).toDouble()
         set(value) {
             prefs.edit { putFloat(KEY_TARGET_KM_LITERS, value.toFloat()) }

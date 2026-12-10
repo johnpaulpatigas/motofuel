@@ -1,5 +1,6 @@
 package com.johnpaulpatigas.motofuel
 
+import com.johnpaulpatigas.motofuel.data.FakeMotoFuelPreferences
 import com.johnpaulpatigas.motofuel.data.repository.RefuelingRepositoryImpl
 import com.johnpaulpatigas.motofuel.data.repository.ValidationResult
 import com.johnpaulpatigas.motofuel.engine.EfficiencyChangeType
@@ -37,7 +38,7 @@ class RefuelingIntegrationTest {
     fun setUp() {
         dao = FakeRefuelingDao()
         engine = EstimationEngine()
-        repository = RefuelingRepositoryImpl(dao, engine)
+        repository = RefuelingRepositoryImpl(dao, engine, FakeMotoFuelPreferences())
     }
 
     @Test

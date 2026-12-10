@@ -1,6 +1,7 @@
 package com.johnpaulpatigas.motofuel.data
 
 import com.johnpaulpatigas.motofuel.data.local.DataExporter
+import com.johnpaulpatigas.motofuel.data.local.UnsupportedBackupSchemaException
 import com.johnpaulpatigas.motofuel.data.local.MotoFuelSettingsBackupDto
 import com.johnpaulpatigas.motofuel.data.local.RefuelingEntity
 import com.johnpaulpatigas.motofuel.data.model.AppTheme
@@ -79,6 +80,20 @@ class DataExporterTest {
         assertEquals(AppTheme.DARK, parsed.settings?.appTheme)
         assertEquals(15.0, parsed.settings?.tankCapacityLiters!!, 0.001)
         assertEquals(40.0, parsed.settings?.targetKmLiters!!, 0.001)
+    }
+
+    @Test(expected = UnsupportedBackupSchemaException::class)
+    fun `parseBackup rejects unsupported schema version`() {
+        val json = """
+            {
+              "schemaVersion": 99,
+              "records": [
+                {"odometerKm": 1000.0, "litersAdded": 10.0, "timestamp": 1000}
+              ]
+            }
+        """.trimIndent()
+
+        DataExporter.parseBackup(json)
     }
 
     @Test

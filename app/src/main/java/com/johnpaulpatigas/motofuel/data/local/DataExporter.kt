@@ -38,20 +38,25 @@ object DataExporter {
     fun parseBackup(jsonString: String): ParsedFuelBackup {
         val trimmed = jsonString.trim()
         if (trimmed.isEmpty()) {
-            return ParsedFuelBackup(records = emptyList(), settings = null)
+            return ParsedFuelBackup(records = emptyList(), settings = null, schemaVersion = SCHEMA_VERSION)
         }
 
         val element = json.parseToJsonElement(trimmed)
         return when (element) {
             is JsonArray -> ParsedFuelBackup(
                 records = decodeLegacyRecordArray(element),
-                settings = null
+                settings = null,
+                schemaVersion = LEGACY_BACKUP_SCHEMA_VERSION
             )
             else -> {
                 val backup = json.decodeFromJsonElement(MotoFuelBackupV2.serializer(), element)
+                if (backup.schemaVersion != SCHEMA_VERSION) {
+                    throw UnsupportedBackupSchemaException(backup.schemaVersion)
+                }
                 ParsedFuelBackup(
                     records = backup.records.mapNotNull { it.toEntityOrNull() }.sortedForFuelIntervals(),
-                    settings = backup.settings?.toImportedSettings()
+                    settings = backup.settings?.toImportedSettings(),
+                    schemaVersion = backup.schemaVersion
                 )
             }
         }
@@ -90,17 +95,17 @@ object DataExporter {
         )
     }
 
-    fun settingsDtoFromPreferences(preferencesManager: PreferencesManager): MotoFuelSettingsBackupDto {
+    fun settingsDtoFromPreferences(preferences: MotoFuelPreferences): MotoFuelSettingsBackupDto {
         return MotoFuelSettingsBackupDto(
-            appTheme = preferencesManager.appTheme.name,
-            tankCapacityLiters = preferencesManager.tankCapacityLiters,
-            targetKmLiters = preferencesManager.targetKmLiters
+            appTheme = preferences.appTheme.name,
+            tankCapacityLiters = preferences.tankCapacityLiters,
+            targetKmLiters = preferences.targetKmLiters
         )
     }
 
-    fun applyImportedSettings(preferencesManager: PreferencesManager, settings: ImportedBackupSettings) {
-        settings.appTheme?.let { preferencesManager.appTheme = it }
-        settings.tankCapacityLiters?.let { preferencesManager.tankCapacityLiters = it }
-        settings.targetKmLiters?.let { preferencesManager.targetKmLiters = it }
+    fun applyImportedSettings(preferences: MotoFuelPreferences, settings: ImportedBackupSettings) {
+        settings.appTheme?.let { preferences.appTheme = it }
+        settings.tankCapacityLiters?.let { preferences.tankCapacityLiters = it }
+        settings.targetKmLiters?.let { preferences.targetKmLiters = it }
     }
 }

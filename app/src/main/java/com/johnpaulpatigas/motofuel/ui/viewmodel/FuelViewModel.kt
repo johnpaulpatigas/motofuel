@@ -2,7 +2,7 @@ package com.johnpaulpatigas.motofuel.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.johnpaulpatigas.motofuel.data.local.PreferencesManager
+import com.johnpaulpatigas.motofuel.data.local.MotoFuelPreferences
 import com.johnpaulpatigas.motofuel.data.model.AppTheme
 import com.johnpaulpatigas.motofuel.data.model.RefuelingRecord
 import com.johnpaulpatigas.motofuel.data.repository.RefuelingRepository
@@ -29,20 +29,20 @@ private data class SettingsConfig(
 @OptIn(ExperimentalCoroutinesApi::class)
 class FuelViewModel @Inject constructor(
     private val repository: RefuelingRepository,
-    private val preferencesManager: PreferencesManager? = null
+    private val preferences: MotoFuelPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
         FuelUiState(
-            appTheme = preferencesManager?.appTheme ?: AppTheme.DARK
+            appTheme = preferences.appTheme
         )
     )
     val uiState: StateFlow<FuelUiState> = _uiState.asStateFlow()
 
     private val _settingsConfig = MutableStateFlow(
         SettingsConfig(
-            tankCapacityLiters = preferencesManager?.tankCapacityLiters ?: 0.0,
-            targetKmLiters = preferencesManager?.targetKmLiters ?: 0.0
+            tankCapacityLiters = preferences.tankCapacityLiters,
+            targetKmLiters = preferences.targetKmLiters
         )
     )
 
@@ -67,27 +67,26 @@ class FuelViewModel @Inject constructor(
     }
 
     fun setAppTheme(theme: AppTheme) {
-        preferencesManager?.appTheme = theme
+        preferences.appTheme = theme
         _uiState.update { it.copy(appTheme = theme) }
     }
 
     private fun applyPreferencesFromStorage() {
-        val prefs = preferencesManager ?: return
         _settingsConfig.update {
             SettingsConfig(
-                tankCapacityLiters = prefs.tankCapacityLiters,
-                targetKmLiters = prefs.targetKmLiters
+                tankCapacityLiters = preferences.tankCapacityLiters,
+                targetKmLiters = preferences.targetKmLiters
             )
         }
-        _uiState.update { it.copy(appTheme = prefs.appTheme) }
+        _uiState.update { it.copy(appTheme = preferences.appTheme) }
     }
 
     fun updateMotorcycleSpecsAndTarget(capacityStr: String, targetStr: String) {
         val cap = capacityStr.trim().toDoubleOrNull() ?: 0.0
         val target = targetStr.trim().toDoubleOrNull() ?: 0.0
 
-        preferencesManager?.tankCapacityLiters = cap
-        preferencesManager?.targetKmLiters = target
+        preferences.tankCapacityLiters = cap
+        preferences.targetKmLiters = target
 
         _settingsConfig.update {
             it.copy(

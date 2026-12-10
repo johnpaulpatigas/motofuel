@@ -2,6 +2,7 @@ package com.johnpaulpatigas.motofuel.di
 
 import android.content.Context
 import com.johnpaulpatigas.motofuel.data.local.AppDatabase
+import com.johnpaulpatigas.motofuel.data.local.MotoFuelPreferences
 import com.johnpaulpatigas.motofuel.data.local.PreferencesManager
 import com.johnpaulpatigas.motofuel.data.local.RefuelingDao
 import com.johnpaulpatigas.motofuel.data.repository.RefuelingRepository
@@ -35,6 +36,12 @@ object AppModule {
     @Singleton
     fun providePreferencesManager(@ApplicationContext context: Context): PreferencesManager {
         return PreferencesManager(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideMotoFuelPreferences(preferencesManager: PreferencesManager): MotoFuelPreferences {
+        return preferencesManager
     }
 
     @Provides
