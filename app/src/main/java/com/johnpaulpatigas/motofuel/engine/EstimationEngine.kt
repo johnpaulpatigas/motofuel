@@ -2,6 +2,7 @@ package com.johnpaulpatigas.motofuel.engine
 
 import com.johnpaulpatigas.motofuel.data.local.RefuelingEntity
 import com.johnpaulpatigas.motofuel.data.local.sortedForFuelIntervals
+import com.johnpaulpatigas.motofuel.data.local.sortedForFuelIntervalsIfNeeded
 import com.johnpaulpatigas.motofuel.data.model.EstimationResult
 import com.johnpaulpatigas.motofuel.data.model.RefuelingRecord
 import com.johnpaulpatigas.motofuel.data.model.ReliabilityLevel
@@ -27,6 +28,25 @@ class EstimationEngine(
         /** One RLS state per valid interval observation, in chronological order. */
         val rlsStates: List<RlsState>
     )
+
+    private data class EntityFingerprint(
+        val id: Long,
+        val odometerKm: Double,
+        val litersAdded: Double,
+        val pricePerLiter: Double?,
+        val timestamp: Long
+    )
+
+    private val derivationCacheLock = Any()
+    private var cachedFingerprints: List<EntityFingerprint>? = null
+    private var cachedDerivation: EntityDerivation? = null
+
+    internal fun clearDerivationCacheForTests() {
+        synchronized(derivationCacheLock) {
+            cachedFingerprints = null
+            cachedDerivation = null
+        }
+    }
 
     /**
      * Derives UI records and runs RLS once over valid intervals.
@@ -55,11 +75,38 @@ class EstimationEngine(
     }
 
     private fun deriveFromEntities(entities: List<RefuelingEntity>): EntityDerivation {
-        if (entities.isEmpty()) {
+        val sorted = entities.sortedForFuelIntervalsIfNeeded()
+        val fingerprints = sorted.map { it.toFingerprint() }
+
+        synchronized(derivationCacheLock) {
+            val previousFingerprints = cachedFingerprints
+            val previousDerivation = cachedDerivation
+
+            if (previousFingerprints != null && previousDerivation != null) {
+                when {
+                    fingerprints == previousFingerprints -> return previousDerivation
+                    fingerprints.size == previousFingerprints.size + 1 &&
+                        fingerprints.dropLast(1) == previousFingerprints -> {
+                        val appended = appendEntityDerivation(previousDerivation, sorted.last())
+                        cachedFingerprints = fingerprints
+                        cachedDerivation = appended
+                        return appended
+                    }
+                }
+            }
+
+            val full = deriveFromEntitiesFull(sorted)
+            cachedFingerprints = fingerprints
+            cachedDerivation = full
+            return full
+        }
+    }
+
+    private fun deriveFromEntitiesFull(sorted: List<RefuelingEntity>): EntityDerivation {
+        if (sorted.isEmpty()) {
             return EntityDerivation(records = emptyList(), rlsStates = emptyList())
         }
 
-        val sorted = entities.sortedForFuelIntervals()
         val result = mutableListOf<RefuelingRecord>()
         val rlsStates = mutableListOf<RlsState>()
         var currentState = RlsState()
@@ -67,44 +114,107 @@ class EstimationEngine(
         for (i in sorted.indices) {
             val current = sorted[i]
             if (i == 0) {
-                result.add(
-                    RefuelingRecord(
-                        id = current.id,
-                        odometerKm = current.odometerKm,
-                        litersAdded = current.litersAdded,
-                        pricePerLiter = current.pricePerLiter,
-                        timestamp = current.timestamp,
-                        intervalKm = null,
-                        currentKmLiters = null
-                    )
-                )
+                result.add(current.toBaselineRecord())
             } else {
-                val previous = sorted[i - 1]
-                val intervalKm = max(0.0, current.odometerKm - previous.odometerKm)
-
-                val currentKmL = if (intervalKm > 0.0 && current.litersAdded > 0.0) {
-                    currentState = rlsEngine.update(currentState, intervalKm, current.litersAdded)
-                    rlsStates.add(currentState)
-                    if (currentState.theta > 0.0) currentState.theta else null
-                } else {
-                    null
-                }
-
-                result.add(
-                    RefuelingRecord(
-                        id = current.id,
-                        odometerKm = current.odometerKm,
-                        litersAdded = current.litersAdded,
-                        pricePerLiter = current.pricePerLiter,
-                        timestamp = current.timestamp,
-                        intervalKm = intervalKm,
-                        currentKmLiters = currentKmL
-                    )
+                val (record, nextState, intervalState) = deriveIntervalRecord(
+                    previous = sorted[i - 1],
+                    current = current,
+                    rlsState = currentState
                 )
+                if (intervalState != null) {
+                    rlsStates.add(intervalState)
+                    currentState = intervalState
+                }
+                result.add(record)
             }
         }
 
         return EntityDerivation(records = result, rlsStates = rlsStates)
+    }
+
+    private fun appendEntityDerivation(
+        previousDerivation: EntityDerivation,
+        newEntity: RefuelingEntity
+    ): EntityDerivation {
+        val priorRecords = previousDerivation.records
+        if (priorRecords.isEmpty()) {
+            return deriveFromEntitiesFull(listOf(newEntity))
+        }
+
+        val previousEntity = priorRecords.last()
+        val priorOdometerEntity = RefuelingEntity(
+            id = previousEntity.id,
+            odometerKm = previousEntity.odometerKm,
+            litersAdded = previousEntity.litersAdded,
+            pricePerLiter = previousEntity.pricePerLiter,
+            timestamp = previousEntity.timestamp
+        )
+        val priorRlsState = previousDerivation.rlsStates.lastOrNull() ?: RlsState()
+        val (record, _, intervalState) = deriveIntervalRecord(
+            previous = priorOdometerEntity,
+            current = newEntity,
+            rlsState = priorRlsState
+        )
+
+        return EntityDerivation(
+            records = priorRecords + record,
+            rlsStates = if (intervalState != null) {
+                previousDerivation.rlsStates + intervalState
+            } else {
+                previousDerivation.rlsStates
+            }
+        )
+    }
+
+    private fun deriveIntervalRecord(
+        previous: RefuelingEntity,
+        current: RefuelingEntity,
+        rlsState: RlsState
+    ): Triple<RefuelingRecord, RlsState, RlsState?> {
+        val intervalKm = max(0.0, current.odometerKm - previous.odometerKm)
+        var state = rlsState
+        var intervalState: RlsState? = null
+
+        val currentKmL = if (intervalKm > 0.0 && current.litersAdded > 0.0) {
+            state = rlsEngine.update(state, intervalKm, current.litersAdded)
+            intervalState = state
+            if (state.theta > 0.0) state.theta else null
+        } else {
+            null
+        }
+
+        val record = RefuelingRecord(
+            id = current.id,
+            odometerKm = current.odometerKm,
+            litersAdded = current.litersAdded,
+            pricePerLiter = current.pricePerLiter,
+            timestamp = current.timestamp,
+            intervalKm = intervalKm,
+            currentKmLiters = currentKmL
+        )
+        return Triple(record, state, intervalState)
+    }
+
+    private fun RefuelingEntity.toBaselineRecord(): RefuelingRecord {
+        return RefuelingRecord(
+            id = id,
+            odometerKm = odometerKm,
+            litersAdded = litersAdded,
+            pricePerLiter = pricePerLiter,
+            timestamp = timestamp,
+            intervalKm = null,
+            currentKmLiters = null
+        )
+    }
+
+    private fun RefuelingEntity.toFingerprint(): EntityFingerprint {
+        return EntityFingerprint(
+            id = id,
+            odometerKm = odometerKm,
+            litersAdded = litersAdded,
+            pricePerLiter = pricePerLiter,
+            timestamp = timestamp
+        )
     }
 
     /**

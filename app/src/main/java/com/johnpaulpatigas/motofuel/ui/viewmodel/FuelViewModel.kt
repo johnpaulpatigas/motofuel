@@ -7,6 +7,9 @@ import com.johnpaulpatigas.motofuel.data.model.AppTheme
 import com.johnpaulpatigas.motofuel.data.model.RefuelingRecord
 import com.johnpaulpatigas.motofuel.data.repository.RefuelingRepository
 import com.johnpaulpatigas.motofuel.data.repository.ValidationResult
+import com.johnpaulpatigas.motofuel.util.BoundedUtf8Read
+import com.johnpaulpatigas.motofuel.util.MAX_BACKUP_IMPORT_BYTES
+import com.johnpaulpatigas.motofuel.util.readUtf8WithByteLimit
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -235,9 +238,22 @@ class FuelViewModel @Inject constructor(
     fun stageImportFromUri(context: android.content.Context, uri: android.net.Uri) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
-                val content = context.contentResolver.openInputStream(uri)?.use { inputStream ->
-                    inputStream.bufferedReader().readText()
-                } ?: ""
+                val readResult = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+                    readUtf8WithByteLimit(inputStream, MAX_BACKUP_IMPORT_BYTES)
+                }
+
+                val content = when (readResult) {
+                    null -> ""
+                    BoundedUtf8Read.TooLarge -> {
+                        _uiState.update {
+                            it.copy(
+                                userMessage = "Import failed: Backup file exceeds ${MAX_BACKUP_IMPORT_BYTES / (1024 * 1024)} MB limit."
+                            )
+                        }
+                        return@launch
+                    }
+                    is BoundedUtf8Read.Ok -> readResult.text
+                }
 
                 if (content.isBlank()) {
                     _uiState.update { it.copy(userMessage = "Import failed: The selected file is empty.") }

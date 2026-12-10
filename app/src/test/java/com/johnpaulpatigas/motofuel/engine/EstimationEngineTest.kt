@@ -145,6 +145,24 @@ class EstimationEngineTest {
     }
 
     @Test
+    fun `incremental derivation matches full recompute when appending one log entry`() {
+        val base = listOf(
+            RefuelingEntity(id = 1, odometerKm = 1000.0, litersAdded = 10.0, timestamp = 1000L),
+            RefuelingEntity(id = 2, odometerKm = 1250.0, litersAdded = 8.0, timestamp = 2000L)
+        )
+        val appended = base + RefuelingEntity(id = 3, odometerKm = 1500.0, litersAdded = 7.0, timestamp = 3000L)
+
+        engine.clearDerivationCacheForTests()
+        engine.computeDerivedRecords(base)
+
+        val incremental = engine.computeDerivedRecords(appended)
+        engine.clearDerivationCacheForTests()
+        val full = engine.computeDerivedRecords(appended)
+
+        assertEquals(full, incremental)
+    }
+
+    @Test
     fun `computeFuelSnapshot matches evaluate on the same entities with one RLS pass`() {
         val entities = listOf(
             RefuelingEntity(id = 1, odometerKm = 5000.0, litersAdded = 10.0, timestamp = 1000L),

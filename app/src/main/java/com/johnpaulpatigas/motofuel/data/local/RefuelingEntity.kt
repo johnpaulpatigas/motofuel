@@ -30,3 +30,19 @@ data class RefuelingEntity(
 fun List<RefuelingEntity>.sortedForFuelIntervals(): List<RefuelingEntity> {
     return sortedWith(compareBy<RefuelingEntity> { it.odometerKm }.thenBy { it.timestamp })
 }
+
+/** Room queries already use this order; avoid copying when the list matches. */
+fun List<RefuelingEntity>.sortedForFuelIntervalsIfNeeded(): List<RefuelingEntity> {
+    if (size < 2) return this
+    for (index in 1 until size) {
+        val previous = this[index - 1]
+        val current = this[index]
+        if (current.odometerKm < previous.odometerKm) {
+            return sortedForFuelIntervals()
+        }
+        if (current.odometerKm == previous.odometerKm && current.timestamp < previous.timestamp) {
+            return sortedForFuelIntervals()
+        }
+    }
+    return this
+}
