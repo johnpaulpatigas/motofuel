@@ -12,9 +12,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -50,26 +48,21 @@ class FuelViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(
-                repository.getDerivedRecords(),
-                _settingsConfig
-            ) { records, settings ->
-                records to settings
-            }.flatMapLatest { (records, settings) ->
-                repository.getEstimationResult(
-                    tankCapacityLiters = settings.tankCapacityLiters,
-                    targetKmLiters = settings.targetKmLiters
-                ).map { estimation ->
-                    records to estimation
-                }
-            }.collect { (records, estimation) ->
-                _uiState.update { currentState ->
-                    currentState.copy(
-                        records = records,
-                        estimation = estimation
+            _settingsConfig
+                .flatMapLatest { settings ->
+                    repository.observeFuelSnapshot(
+                        tankCapacityLiters = settings.tankCapacityLiters,
+                        targetKmLiters = settings.targetKmLiters
                     )
                 }
-            }
+                .collect { snapshot ->
+                    _uiState.update { currentState ->
+                        currentState.copy(
+                            records = snapshot.records,
+                            estimation = snapshot.estimation
+                        )
+                    }
+                }
         }
     }
 

@@ -13,6 +13,11 @@ sealed class ValidationResult {
  * Repository interface for managing refueling logs and running estimation.
  */
 interface RefuelingRepository {
+    fun observeFuelSnapshot(
+        tankCapacityLiters: Double = 0.0,
+        targetKmLiters: Double = 0.0
+    ): Flow<FuelSnapshot>
+
     fun getDerivedRecords(): Flow<List<RefuelingRecord>>
     fun getEstimationResult(
         tankCapacityLiters: Double = 0.0,

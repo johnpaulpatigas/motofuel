@@ -21,23 +21,33 @@ class RefuelingRepositoryImpl(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : RefuelingRepository {
 
-    override fun getDerivedRecords(): Flow<List<RefuelingRecord>> {
+    override fun observeFuelSnapshot(
+        tankCapacityLiters: Double,
+        targetKmLiters: Double
+    ): Flow<FuelSnapshot> {
         return dao.getAllChronological().map { entities ->
-            engine.computeDerivedRecords(entities)
+            val records = engine.computeDerivedRecords(entities)
+            val estimation = engine.evaluate(
+                records = records,
+                tankCapacityLiters = tankCapacityLiters,
+                targetKmLiters = targetKmLiters
+            )
+            FuelSnapshot(records = records, estimation = estimation)
         }.flowOn(dispatcher)
+    }
+
+    override fun getDerivedRecords(): Flow<List<RefuelingRecord>> {
+        return observeFuelSnapshot().map { it.records }
     }
 
     override fun getEstimationResult(
         tankCapacityLiters: Double,
         targetKmLiters: Double
     ): Flow<EstimationResult> {
-        return getDerivedRecords().map { records ->
-            engine.evaluate(
-                records = records,
-                tankCapacityLiters = tankCapacityLiters,
-                targetKmLiters = targetKmLiters
-            )
-        }.flowOn(dispatcher)
+        return observeFuelSnapshot(
+            tankCapacityLiters = tankCapacityLiters,
+            targetKmLiters = targetKmLiters
+        ).map { it.estimation }
     }
 
     override suspend fun validateAndAdd(
