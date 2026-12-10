@@ -55,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.johnpaulpatigas.motofuel.ui.components.AddEditRecordBottomSheet
 import com.johnpaulpatigas.motofuel.ui.components.ClearAllConfirmDialog
+import com.johnpaulpatigas.motofuel.ui.components.ImportConfirmDialog
 import com.johnpaulpatigas.motofuel.ui.components.DeleteConfirmDialog
 import com.johnpaulpatigas.motofuel.ui.viewmodel.FuelViewModel
 
@@ -88,12 +89,14 @@ fun DashboardScreen(
     }
 
     // Graceful Back Button Handler
-    val isAnyDialogOpen = uiState.isAddDialogOpen || uiState.recordToEdit != null || uiState.recordToDelete != null || uiState.isClearAllDialogOpen
+    val isImportDialogOpen = uiState.pendingImportJson != null
+    val isAnyDialogOpen = uiState.isAddDialogOpen || uiState.recordToEdit != null || uiState.recordToDelete != null || uiState.isClearAllDialogOpen || isImportDialogOpen
     BackHandler(enabled = isAnyDialogOpen || selectedTab != 0) {
         when {
             uiState.isAddDialogOpen -> viewModel.closeAddDialog()
             uiState.recordToEdit != null -> viewModel.closeEditDialog()
             uiState.recordToDelete != null -> viewModel.closeDeleteDialog()
+            isImportDialogOpen -> viewModel.closeImportDialog()
             uiState.isClearAllDialogOpen -> viewModel.closeClearAllDialog()
             selectedTab != 0 -> {
                 selectedTab = 0
@@ -290,6 +293,13 @@ fun DashboardScreen(
         ClearAllConfirmDialog(
             onDismiss = { viewModel.closeClearAllDialog() },
             onConfirm = { viewModel.confirmClearAllData() }
+        )
+    }
+
+    if (isImportDialogOpen) {
+        ImportConfirmDialog(
+            onDismiss = { viewModel.closeImportDialog() },
+            onConfirm = { viewModel.confirmImportFromPendingBackup() }
         )
     }
 }

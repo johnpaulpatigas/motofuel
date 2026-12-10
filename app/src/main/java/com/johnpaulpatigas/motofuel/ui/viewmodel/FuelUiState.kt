@@ -15,6 +15,7 @@ data class FuelUiState(
     val recordToEdit: RefuelingRecord? = null,
     val recordToDelete: RefuelingRecord? = null,
     val isClearAllDialogOpen: Boolean = false,
+    val pendingImportJson: String? = null,
     val validationError: String? = null,
     val userMessage: String? = null
 )

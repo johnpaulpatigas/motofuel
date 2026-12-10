@@ -75,7 +75,7 @@ fun SettingsTabContent(
     val importLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        uri?.let { viewModel.importDataFromUri(context, it) }
+        uri?.let { viewModel.stageImportFromUri(context, it) }
     }
 
     Column(

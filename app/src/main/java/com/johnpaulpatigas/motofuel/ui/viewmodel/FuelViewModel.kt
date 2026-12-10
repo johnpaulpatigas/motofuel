@@ -224,25 +224,58 @@ class FuelViewModel @Inject constructor(
         }
     }
 
-    fun importDataFromUri(context: android.content.Context, uri: android.net.Uri) {
+    fun stageImportFromUri(context: android.content.Context, uri: android.net.Uri) {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 val content = context.contentResolver.openInputStream(uri)?.use { inputStream ->
                     inputStream.bufferedReader().readText()
                 } ?: ""
 
-                when (val result = repository.importDataJson(content)) {
+                if (content.isBlank()) {
+                    _uiState.update { it.copy(userMessage = "Import failed: The selected file is empty.") }
+                    return@launch
+                }
+
+                _uiState.update { it.copy(pendingImportJson = content) }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(userMessage = "Import failed: ${e.localizedMessage}") }
+            }
+        }
+    }
+
+    fun closeImportDialog() {
+        _uiState.update { it.copy(pendingImportJson = null) }
+    }
+
+    fun confirmImportFromPendingBackup() {
+        val json = _uiState.value.pendingImportJson ?: return
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            try {
+                when (val result = repository.importDataJson(json)) {
                     is ValidationResult.Success -> {
                         _uiState.update {
-                            it.copy(userMessage = "Data successfully imported! All estimates recalculated.")
+                            it.copy(
+                                pendingImportJson = null,
+                                userMessage = "Data successfully imported! All estimates recalculated."
+                            )
                         }
                     }
                     is ValidationResult.Error -> {
-                        _uiState.update { it.copy(userMessage = result.message) }
+                        _uiState.update {
+                            it.copy(
+                                pendingImportJson = null,
+                                userMessage = result.message
+                            )
+                        }
                     }
                 }
             } catch (e: Exception) {
-                _uiState.update { it.copy(userMessage = "Import failed: ${e.localizedMessage}") }
+                _uiState.update {
+                    it.copy(
+                        pendingImportJson = null,
+                        userMessage = "Import failed: ${e.localizedMessage}"
+                    )
+                }
             }
         }
     }

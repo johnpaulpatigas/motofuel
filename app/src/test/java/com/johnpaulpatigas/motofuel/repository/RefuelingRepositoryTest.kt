@@ -63,6 +63,21 @@ class FakeRefuelingDao : RefuelingDao {
         emit()
         return count
     }
+
+    override suspend fun replaceAllRecords(entities: List<RefuelingEntity>) {
+        val snapshot = records.toList()
+        records.clear()
+        try {
+            entities.forEach { entity ->
+                insert(entity)
+            }
+        } catch (e: Exception) {
+            records.clear()
+            records.addAll(snapshot)
+            emit()
+            throw e
+        }
+    }
 }
 
 class RefuelingRepositoryTest {

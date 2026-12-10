@@ -145,10 +145,7 @@ class RefuelingRepositoryImpl(
                     )
                 }
             }
-            dao.deleteAll()
-            for (entity in imported) {
-                dao.insert(entity)
-            }
+            dao.replaceAllRecords(imported)
             ValidationResult.Success
         } catch (e: Exception) {
             ValidationResult.Error("Failed to parse JSON file: ${e.localizedMessage}")

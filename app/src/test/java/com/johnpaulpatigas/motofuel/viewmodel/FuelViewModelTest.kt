@@ -91,4 +91,16 @@ class FuelViewModelTest {
         assertNull(viewModel.uiState.value.validationError)
         assertEquals("Refueling record saved.", viewModel.uiState.value.userMessage)
     }
+
+    @Test
+    fun `closeImportDialog clears pending import`() {
+        viewModel.closeImportDialog()
+        assertNull(viewModel.uiState.value.pendingImportJson)
+    }
+
+    @Test
+    fun `confirmImportFromPendingBackup with no pending import is a no-op`() = runBlocking {
+        viewModel.confirmImportFromPendingBackup()
+        assertNull(viewModel.uiState.value.userMessage)
+    }
 }

@@ -7,4 +7,9 @@
     <string name="dialog_delete_title">Delete Refueling Record?</string>
     <string name="dialog_delete_message">Are you sure you want to delete the record at %1$s km (%2$s L)?\n\nDeleting this record will automatically recalculate interval distances for adjacent records and rebuild model statistics.</string>
     <string name="dialog_delete_action">Delete</string>
+
+    <!-- Import Confirm Dialog -->
+    <string name="dialog_import_title">Replace Local Data?</string>
+    <string name="dialog_import_message">Importing a backup will permanently replace all refueling logs on this device and rebuild fuel economy estimates.\n\nExport a JSON backup first if you need to keep your current logs.</string>
+    <string name="dialog_import_action">Import &amp; Replace</string>
 </resources>
