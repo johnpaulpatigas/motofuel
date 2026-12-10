@@ -71,6 +71,17 @@ class FuelViewModel @Inject constructor(
         _uiState.update { it.copy(appTheme = theme) }
     }
 
+    private fun applyPreferencesFromStorage() {
+        val prefs = preferencesManager ?: return
+        _settingsConfig.update {
+            SettingsConfig(
+                tankCapacityLiters = prefs.tankCapacityLiters,
+                targetKmLiters = prefs.targetKmLiters
+            )
+        }
+        _uiState.update { it.copy(appTheme = prefs.appTheme) }
+    }
+
     fun updateMotorcycleSpecsAndTarget(capacityStr: String, targetStr: String) {
         val cap = capacityStr.trim().toDoubleOrNull() ?: 0.0
         val target = targetStr.trim().toDoubleOrNull() ?: 0.0
@@ -246,6 +257,7 @@ class FuelViewModel @Inject constructor(
             try {
                 when (val result = repository.importDataJson(json)) {
                     is ValidationResult.Success -> {
+                        applyPreferencesFromStorage()
                         _uiState.update {
                             it.copy(
                                 pendingImportJson = null,

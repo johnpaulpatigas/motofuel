@@ -374,7 +374,7 @@ fun SettingsTabContent(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Export refueling logs to a JSON backup file, or import logs from a backup.",
+                    text = "Export refueling logs and app settings to a JSON backup file, or import from a backup.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

@@ -47,8 +47,13 @@ object AppModule {
     @Singleton
     fun provideRefuelingRepository(
         refuelingDao: RefuelingDao,
-        estimationEngine: EstimationEngine
+        estimationEngine: EstimationEngine,
+        preferencesManager: PreferencesManager
     ): RefuelingRepository {
-        return RefuelingRepositoryImpl(refuelingDao, estimationEngine)
+        return RefuelingRepositoryImpl(
+            refuelingDao,
+            estimationEngine,
+            preferencesManager
+        )
     }
 }

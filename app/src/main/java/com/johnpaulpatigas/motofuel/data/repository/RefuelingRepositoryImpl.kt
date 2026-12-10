@@ -1,5 +1,7 @@
 package com.johnpaulpatigas.motofuel.data.repository
 
+import com.johnpaulpatigas.motofuel.data.local.DataExporter
+import com.johnpaulpatigas.motofuel.data.local.PreferencesManager
 import com.johnpaulpatigas.motofuel.data.local.RefuelingDao
 import com.johnpaulpatigas.motofuel.data.local.RefuelingEntity
 import com.johnpaulpatigas.motofuel.data.model.EstimationResult
@@ -18,6 +20,7 @@ import kotlinx.coroutines.withContext
 class RefuelingRepositoryImpl(
     private val dao: RefuelingDao,
     private val engine: EstimationEngine = EstimationEngine(),
+    private val preferencesManager: PreferencesManager? = null,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default
 ) : RefuelingRepository {
 
@@ -139,12 +142,14 @@ class RefuelingRepositoryImpl(
 
     override suspend fun exportDataJson(): String = withContext(dispatcher) {
         val entities = dao.getAllChronologicalList()
-        com.johnpaulpatigas.motofuel.data.local.DataExporter.exportToJson(entities)
+        val settings = preferencesManager?.let { DataExporter.settingsDtoFromPreferences(it) }
+        DataExporter.exportBackup(entities, settings)
     }
 
     override suspend fun importDataJson(jsonStr: String): ValidationResult = withContext(dispatcher) {
         try {
-            val imported = com.johnpaulpatigas.motofuel.data.local.DataExporter.importFromJson(jsonStr)
+            val parsed = DataExporter.parseBackup(jsonStr)
+            val imported = parsed.records
             if (imported.isEmpty()) {
                 return@withContext ValidationResult.Error("No valid refueling records found in imported JSON file.")
             }
@@ -156,6 +161,11 @@ class RefuelingRepositoryImpl(
                 }
             }
             dao.replaceAllRecords(imported)
+            parsed.settings?.let { backupSettings ->
+                preferencesManager?.let { prefs ->
+                    DataExporter.applyImportedSettings(prefs, backupSettings)
+                }
+            }
             ValidationResult.Success
         } catch (e: Exception) {
             ValidationResult.Error("Failed to parse JSON file: ${e.localizedMessage}")
